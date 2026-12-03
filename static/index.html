@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Edge-TTS Studio · 语音合成工作台</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span class="bar"></span>
+          <span class="bar"></span>
+          <span class="bar"></span>
+        </div>
+        <div>
+          <h1>Edge-TTS Studio</h1>
+          <p class="subtitle">多语种神经网络语音合成 · 试听 · 字幕同步工作台</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="statusBadge" class="status-pill status-ready">就绪</span>
+        <button id="refreshVoicesBtn" class="btn btn-ghost" type="button" title="刷新音色列表">
+          刷新音色
+        </button>
+        <button id="themeToggleBtn" class="btn btn-ghost" type="button" title="切换深浅主题">
+          浅色模式
+        </button>
+      </div>
+    </header>
+
+    <main class="workbench">
+      <!-- 左侧：音色库与参数配置 -->
+      <aside class="panel sidebar-panel">
+        <section class="card">
+          <div class="card-header">
+            <h2>音色选择</h2>
+            <span id="voiceCountLabel" class="muted-tag">加载中...</span>
+          </div>
+
+          <div class="search-row">
+            <input
+              id="voiceSearchInput"
+              type="search"
+              placeholder="搜索音色名、语种、风格（如 Xiaoxiao / Ava / zh-CN）"
+              autocomplete="off"
+            />
+            <select id="genderFilter" aria-label="按性别筛选">
+              <option value="all">全部性别</option>
+              <option value="Female">女声</option>
+              <option value="Male">男声</option>
+            </select>
+          </div>
+
+          <div id="langFilterBar" class="chip-bar" role="tablist" aria-label="语种筛选">
+            <button class="chip active" data-lang="zh-" type="button">中文</button>
+            <button class="chip" data-lang="en-" type="button">英语</button>
+            <button class="chip" data-lang="ja-" type="button">日语</button>
+            <button class="chip" data-lang="ko-" type="button">韩语</button>
+            <button class="chip" data-lang="multilingual" type="button">多语言</button>
+            <button class="chip" data-lang="favorites" type="button">★ 收藏</button>
+            <button class="chip" data-lang="all" type="button">全部</button>
+          </div>
+
+          <div id="selectedVoiceBanner" class="selected-voice-banner">
+            <div>
+              <div class="selected-label">当前已选音色</div>
+              <div id="selectedVoiceName" class="selected-name">zh-CN-XiaoxiaoNeural</div>
+              <div id="selectedVoiceMeta" class="selected-meta">zh-CN · Female</div>
+            </div>
+            <button id="previewSelectedBtn" class="btn btn-secondary btn-sm" type="button">
+              ▶ 试听音色
+            </button>
+          </div>
+
+          <div id="voiceList" class="voice-list" role="listbox" aria-label="音色列表"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2>参数配置</h2>
+            <button id="resetParamsBtn" class="btn btn-link" type="button">恢复默认</button>
+          </div>
+
+          <div class="preset-row" id="presetBar">
+            <button class="preset-btn" data-preset="standard" type="button">标准播报</button>
+            <button class="preset-btn" data-preset="brisk" type="button">轻快讲解</button>
+            <button class="preset-btn" data-preset="calm" type="button">沉稳旁白</button>
+            <button class="preset-btn" data-preset="study" type="button">慢速跟读</button>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="rateRange">语速 Rate</label>
+              <output id="rateValue">+0%</output>
+            </div>
+            <input id="rateRange" type="range" min="-50" max="100" step="5" value="0" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="pitchRange">音调 Pitch</label>
+              <output id="pitchValue">+0Hz</output>
+            </div>
+            <input id="pitchRange" type="range" min="-50" max="50" step="2" value="0" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="volumeRange">音量 Volume</label>
+              <output id="volumeValue">+0%</output>
+            </div>
+            <input id="volumeRange" type="range" min="-50" max="50" step="5" value="0" />
+          </div>
+
+          <div class="form-row">
+            <label for="boundarySelect">字幕对齐粒度</label>
+            <select id="boundarySelect">
+              <option value="SentenceBoundary">句子级 (SentenceBoundary)</option>
+              <option value="WordBoundary">词级 (WordBoundary)</option>
+            </select>
+          </div>
+        </section>
+      </aside>
+
+      <!-- 右侧：文本输入、播放器预览、字幕与历史 -->
+      <section class="panel main-panel">
+        <section class="card editor-card">
+          <div class="card-header">
+            <h2>文本工作区</h2>
+            <div class="editor-tools">
+              <label class="btn btn-ghost btn-sm file-upload-btn">
+                导入文本
+                <input id="importFileInput" type="file" accept=".txt,.md,.srt" hidden />
+              </label>
+              <button id="clearTextBtn" class="btn btn-ghost btn-sm" type="button">清空</button>
+            </div>
+          </div>
+
+          <div class="template-bar" id="templateBar">
+            <span class="template-label">示例模板：</span>
+            <button class="chip chip-sm" data-template="zh_podcast" type="button">中文播客</button>
+            <button class="chip chip-sm" data-template="en_us" type="button">美式英语</button>
+            <button class="chip chip-sm" data-template="en_gb" type="button">英式英语</button>
+            <button class="chip chip-sm" data-template="bilingual" type="button">中英混读</button>
+            <button class="chip chip-sm" data-template="ja_greeting" type="button">日语问候</button>
+          </div>
+
+          <textarea
+            id="textInput"
+            rows="6"
+            maxlength="10000"
+            placeholder="请输入需要合成的文本内容，支持中文、英文及多语种混排（快捷键 Cmd/Ctrl + Enter 立即合成）..."
+          >欢迎来到 Edge-TTS Studio 语音合成工作台。你可以自由挑选全球数百种神经网络音色，微调语速、音调和音量，实时预览波形与同步字幕。</textarea>
+
+          <div class="editor-footer">
+            <div class="text-metrics">
+              <span id="charCountLabel">0 / 10000 字</span>
+              <span class="dot">·</span>
+              <span id="estimatedDurationLabel">预计时长 ~0 秒</span>
+            </div>
+            <div class="action-buttons">
+              <button id="quickPreviewBtn" class="btn btn-secondary" type="button">
+                快速试听片段
+              </button>
+              <button id="synthesizeBtn" class="btn btn-primary" type="button">
+                生成音频与字幕
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card player-card">
+          <div class="card-header">
+            <h2>音频预览与同步字幕</h2>
+            <div class="player-downloads">
+              <a id="downloadAudioLink" class="btn btn-ghost btn-sm disabled" href="#" download>
+                下载 MP3
+              </a>
+              <a id="downloadSrtLink" class="btn btn-ghost btn-sm disabled" href="#" download>
+                下载 SRT
+              </a>
+              <button id="copySrtBtn" class="btn btn-ghost btn-sm" type="button" disabled>
+                复制字幕
+              </button>
+            </div>
+          </div>
+
+          <div class="visualizer-wrap">
+            <canvas id="visualizerCanvas" width="760" height="84"></canvas>
+            <div id="playerMetaOverlay" class="player-meta-overlay">尚未加载音频</div>
+          </div>
+
+          <div class="transport-bar">
+            <button id="playPauseBtn" class="btn btn-primary btn-icon" type="button" disabled>
+              ▶
+            </button>
+            <span id="currentTimeLabel" class="time-label">00:00</span>
+            <input id="seekBar" class="seek-bar" type="range" min="0" max="100" value="0" step="0.1" disabled />
+            <span id="totalTimeLabel" class="time-label">00:00</span>
+            <select id="playbackSpeedSelect" aria-label="回放倍速">
+              <option value="0.75">0.75x</option>
+              <option value="1" selected>1.0x</option>
+              <option value="1.25">1.25x</option>
+              <option value="1.5">1.5x</option>
+              <option value="2">2.0x</option>
+            </select>
+            <button id="loopToggleBtn" class="btn btn-ghost btn-sm" type="button" title="循环播放">
+              循环: 关
+            </button>
+          </div>
+
+          <audio id="audioPlayer" preload="metadata"></audio>
+
+          <div class="subtitle-box">
+            <div class="subtitle-header">
+              <span>实时字幕预览（点击任意句可跳转进度）</span>
+              <span id="subtitleCountLabel" class="muted-tag">0 条字幕</span>
+            </div>
+            <div id="subtitleTimeline" class="subtitle-timeline">
+              <div class="empty-hint">点击“生成音频与字幕”后，这里将展示可交互的同步字幕。</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card history-card">
+          <div class="card-header">
+            <h2>生成历史</h2>
+            <span id="historyCountLabel" class="muted-tag">0 条记录</span>
+          </div>
+          <div id="historyList" class="history-list">
+            <div class="empty-hint">暂无历史记录，生成的音频会自动保存在本地 outputs 目录。</div>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
