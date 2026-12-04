@@ -428,6 +428,22 @@ textarea {
   flex-wrap: wrap;
 }
 
+.checkbox-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+  margin-right: 4px;
+}
+
+.checkbox-toggle input {
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
 .btn {
   border: 1px solid transparent;
   border-radius: var(--radius-sm);

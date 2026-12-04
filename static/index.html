@@ -162,6 +162,10 @@
               <span id="estimatedDurationLabel">预计时长 ~0 秒</span>
             </div>
             <div class="action-buttons">
+              <label class="checkbox-toggle" title="生成 MP3 后自动将文件复制到 macOS 剪贴板，可直接 ⌘V 粘贴">
+                <input id="autoCopyToggle" type="checkbox" checked />
+                <span>生成后自动复制 MP3</span>
+              </label>
               <button id="quickPreviewBtn" class="btn btn-secondary" type="button">
                 快速试听片段
               </button>
@@ -176,6 +180,9 @@
           <div class="card-header">
             <h2>音频预览与同步字幕</h2>
             <div class="player-downloads">
+              <button id="copyAudioBtn" class="btn btn-ghost btn-sm" type="button" disabled>
+                复制 MP3
+              </button>
               <a id="downloadAudioLink" class="btn btn-ghost btn-sm disabled" href="#" download>
                 下载 MP3
               </a>

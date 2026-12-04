@@ -40,6 +40,7 @@ def create_app(
     app.router.add_get("/api/history", handlers.handle_list_history)
     app.router.add_delete("/api/history/{record_id}", handlers.handle_delete_history)
     app.router.add_get("/api/audio/{record_id}", handlers.handle_get_audio)
+    app.router.add_post("/api/copy-audio/{record_id}", handlers.handle_copy_audio)
     app.router.add_get("/api/subtitles/{record_id}", handlers.handle_get_subtitles)
     app.router.add_static("/static", STATIC_DIR, show_index=False)
     return app

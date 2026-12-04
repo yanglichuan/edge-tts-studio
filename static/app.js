@@ -1,5 +1,6 @@
 const STORAGE_FAVORITES_KEY = "edge_tts_studio_favorites";
 const STORAGE_THEME_KEY = "edge_tts_studio_theme";
+const STORAGE_AUTO_COPY_KEY = "edge_tts_studio_auto_copy";
 
 const PRESET_CONFIGS = {
   standard: { rate: 0, pitch: 0, volume: 0 },
@@ -39,6 +40,7 @@ const state = {
   activeGenderFilter: "all",
   searchQuery: "",
   historyRecords: [],
+  currentRecordId: null,
   currentSrtText: "",
   parsedCues: [],
   previewBlobUrl: null,
@@ -79,6 +81,8 @@ const dom = {
   estimatedDurationLabel: document.getElementById("estimatedDurationLabel"),
   quickPreviewBtn: document.getElementById("quickPreviewBtn"),
   synthesizeBtn: document.getElementById("synthesizeBtn"),
+  autoCopyToggle: document.getElementById("autoCopyToggle"),
+  copyAudioBtn: document.getElementById("copyAudioBtn"),
   downloadAudioLink: document.getElementById("downloadAudioLink"),
   downloadSrtLink: document.getElementById("downloadSrtLink"),
   copySrtBtn: document.getElementById("copySrtBtn"),
@@ -323,6 +327,7 @@ async function synthesizeFullAudio() {
       body: JSON.stringify({
         ...getCurrentSynthesisParams(),
         text,
+        auto_copy: dom.autoCopyToggle.checked,
       }),
     });
     const payload = await response.json();
@@ -336,10 +341,15 @@ async function synthesizeFullAudio() {
       `${payload.audio_url}?download=1`,
       record.has_subtitles ? `${payload.subtitle_url}?download=1` : null,
       payload.srt || "",
+      record.record_id,
     );
     await dom.audioPlayer.play();
     await fetchHistory();
-    showToast("语音与字幕生成成功");
+    showToast(
+      payload.copied_to_clipboard
+        ? "生成成功，MP3 文件已自动复制到剪贴板（可直接 ⌘V 粘贴）"
+        : "语音与字幕生成成功",
+    );
   } catch (error) {
     showToast(error.message, true);
   } finally {
@@ -347,13 +357,22 @@ async function synthesizeFullAudio() {
   }
 }
 
-function loadAudioIntoPlayer(audioUrl, metaText, downloadAudioUrl, downloadSrtUrl, srtText) {
+function loadAudioIntoPlayer(
+  audioUrl,
+  metaText,
+  downloadAudioUrl,
+  downloadSrtUrl,
+  srtText,
+  recordId = null,
+) {
   dom.audioPlayer.src = audioUrl;
   dom.audioPlayer.playbackRate = Number(dom.playbackSpeedSelect.value);
   dom.audioPlayer.loop = state.isLoopEnabled;
   dom.playerMetaOverlay.textContent = metaText;
   dom.playPauseBtn.disabled = false;
   dom.seekBar.disabled = false;
+  state.currentRecordId = recordId;
+  dom.copyAudioBtn.disabled = !recordId;
 
   toggleDownloadLink(dom.downloadAudioLink, downloadAudioUrl);
   toggleDownloadLink(dom.downloadSrtLink, downloadSrtUrl);
@@ -466,6 +485,7 @@ function renderHistoryList() {
           </div>
           <div class="history-actions">
             <button class="btn btn-secondary btn-sm history-play-btn" data-id="${escapeHtml(record.record_id)}" type="button">播放</button>
+            <button class="btn btn-ghost btn-sm history-copy-btn" data-id="${escapeHtml(record.record_id)}" type="button">复制</button>
             <button class="btn btn-ghost btn-sm history-load-btn" data-id="${escapeHtml(record.record_id)}" type="button">载入</button>
             <button class="btn btn-ghost btn-sm history-delete-btn" data-id="${escapeHtml(record.record_id)}" type="button">删除</button>
           </div>
@@ -493,8 +513,25 @@ async function playHistoryRecord(recordId) {
     `/api/audio/${recordId}?download=1`,
     record.has_subtitles ? `/api/subtitles/${recordId}?download=1` : null,
     srtText,
+    recordId,
   );
   await dom.audioPlayer.play();
+}
+
+async function copyAudioFileToClipboard(recordId) {
+  if (!recordId) {
+    return;
+  }
+  try {
+    const response = await fetch(`/api/copy-audio/${recordId}`, { method: "POST" });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(payload.error || "复制 MP3 失败");
+    }
+    showToast("MP3 文件已复制到剪贴板（可直接 ⌘V 粘贴）");
+  } catch (error) {
+    showToast(error.message, true);
+  }
 }
 
 function loadRecordIntoEditor(recordId) {
@@ -764,6 +801,14 @@ function bindEvents() {
     }
   });
 
+  dom.copyAudioBtn.addEventListener("click", () => {
+    copyAudioFileToClipboard(state.currentRecordId);
+  });
+
+  dom.autoCopyToggle.addEventListener("change", () => {
+    localStorage.setItem(STORAGE_AUTO_COPY_KEY, dom.autoCopyToggle.checked ? "1" : "0");
+  });
+
   dom.copySrtBtn.addEventListener("click", async () => {
     if (!state.currentSrtText) {
       return;
@@ -776,6 +821,11 @@ function bindEvents() {
     const playBtn = event.target.closest(".history-play-btn");
     if (playBtn) {
       playHistoryRecord(playBtn.dataset.id);
+      return;
+    }
+    const copyBtn = event.target.closest(".history-copy-btn");
+    if (copyBtn) {
+      copyAudioFileToClipboard(copyBtn.dataset.id);
       return;
     }
     const loadBtn = event.target.closest(".history-load-btn");
@@ -792,6 +842,8 @@ function bindEvents() {
 
 function initApp() {
   applyTheme(localStorage.getItem(STORAGE_THEME_KEY) || "dark");
+  const savedAutoCopy = localStorage.getItem(STORAGE_AUTO_COPY_KEY);
+  dom.autoCopyToggle.checked = savedAutoCopy !== "0";
   updateParamLabels();
   bindEvents();
   fetchVoices(false);

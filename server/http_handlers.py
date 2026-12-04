@@ -7,6 +7,7 @@ import re
 from aiohttp import web
 from edge_tts.exceptions import EdgeTTSException
 
+from server.clipboard import copy_file_to_clipboard
 from server.config import STATIC_DIR
 from server.models import SynthesisRequest
 from server.tts_service import EdgeTtsService, select_preview_text
@@ -59,13 +60,17 @@ class TtsHttpHandlers:
         try:
             payload = await parse_json_body(request)
             synthesis_request = SynthesisRequest.from_payload(payload)
+            should_auto_copy = bool(payload.get("auto_copy", True))
             record, srt_content = await self._service.synthesize_and_save(synthesis_request)
+            audio_path = self._service.get_audio_path(record.record_id)
+            is_copied = await copy_file_to_clipboard(audio_path) if should_auto_copy else False
             return web.json_response(
                 {
                     "record": record.to_dict(),
                     "audio_url": f"/api/audio/{record.record_id}",
                     "subtitle_url": f"/api/subtitles/{record.record_id}",
                     "srt": srt_content,
+                    "copied_to_clipboard": is_copied,
                 }
             )
         except ValueError as error:
@@ -118,6 +123,18 @@ class TtsHttpHandlers:
         if request.query.get("download") == "1":
             headers["Content-Disposition"] = f'attachment; filename="edge-tts-{record_id}.mp3"'
         return web.FileResponse(audio_path, headers=headers)
+
+    async def handle_copy_audio(self, request: web.Request) -> web.Response:
+        """将指定历史音频文件复制到系统剪贴板。"""
+        record_id = validate_record_id(request.match_info["record_id"])
+        audio_path = self._service.get_audio_path(record_id)
+        if not audio_path.exists():
+            return web.json_response({"error": "音频文件不存在"}, status=404)
+
+        is_copied = await copy_file_to_clipboard(audio_path)
+        if not is_copied:
+            return web.json_response({"error": "复制到系统剪贴板失败"}, status=500)
+        return web.json_response({"copied": True, "record_id": record_id})
 
     async def handle_get_subtitles(self, request: web.Request) -> web.Response:
         """提供历史 SRT 字幕读取与下载。"""
